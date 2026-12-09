@@ -433,7 +433,7 @@ async function askContentState(tabId, retries = [350, 1100]) {
 // The portal version everything in this release was reverse-engineered and
 // live-validated against (parser sections, wizard field ids, cascades). Shown in the
 // panel footer; any live mismatch raises the banner below.
-const SUPPORTED_PORTAL_VERSION = '1.6.0.0';
+const SUPPORTED_PORTAL_VERSION = '1.8.0.0';
 
 function cmpVersion(a, b) {
   const pa = String(a).split('.').map(Number);

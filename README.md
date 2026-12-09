@@ -92,7 +92,7 @@ Continuam **fora do escopo** (o painel avisa e nada é preenchido): ISS devido
 (serviço não exportado), **imunidade e não incidência** (somente o motivo
 "exportação" é suportado), retenções de ISSQN, obra e evento.
 
-**Versão do portal validada: Emissor Nacional 1.6.0.0.** O portal exibe a versão em
+**Versão do portal validada: Emissor Nacional 1.8.0.0.** O portal exibe a versão em
 todas as páginas; quando ela for diferente da validada — ou não puder ser lida — o
 painel mostra um aviso (inclusive antes do login): o assistente pode ter mudado e
 cada campo preenchido merece conferência redobrada. A fonte canônica do valor é
@@ -188,7 +188,7 @@ variants — tomador abroad/in Brazil/not informed, NIF, contact fields, an opti
 service intermediary (same shapes as the tomador), three "total dos tributos" modes
 ("not informed" is rejected by the portal itself for ME/EPP emitters) —
 enforced by a fill-time guard that refuses whole pages outside it;
-validated against Emissor Nacional 1.6.0.0 (each variant server-accepted on the
+validated against Emissor Nacional 1.8.0.0 (each variant server-accepted on the
 portal's staging), with an in-panel warning when the live portal version differs.
 
 ## Aviso
