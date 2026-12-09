@@ -408,6 +408,30 @@ fetching `runtime.getURL`.
     chosen/select2 '' → recusa, 'US'/'840'/'0' → passa; text '' → passa). Lint/format/build
     verdes.
 
+**v0.4.3 — portal 1.8.0.0: papel do emitente não vem mais marcado + valor em moeda estrangeira virou valor da fatura (2026-12-09):**
+o portal subiu para 1.8.0.0 (produção e Produção Restrita, bundles idênticos). (1) Em Pessoas, "Você irá
+emitir esta NFS-e como?" (`TipoEmitente`) deixou de vir respondido; sem marcar Prestador/Fornecedor o portal
+nunca carrega o emitente nem libera tomador/intermediário, a espera de liberação estourava os 15 s ("demora
+muito") e o painel ainda dizia ✓ com o formulário trancado. O plano agora marca `TipoEmitente=1` logo após o
+gate IBS/CBS e a espera inclui o CNPJ do emitente carregado (a cadeia municípios → estabelecimentos → cadastro
+é assíncrona; preencher o tomador com ela em voo derrubava o último elo). (2) Em Serviço,
+`#ComercioExterior_ValorServicoMoedaEstrangeira` sumiu; no lugar há "Valor Total da Fatura de Serviços"
+(`#ComercioExterior_ValorTotalFatura`, opcional, na moeda escolhida) — o plano usa o campo que existir.
+(3) Ainda em Serviço, Moeda deixou de ser texto com o código ISO numérico e virou `<select>` Chosen
+com a tabela do BACEN (220 = USD); o `840` do perfil existe nessa tabela como RUPIA DE MAURÍCIO e era gravado
+no select cru com o widget parado em "Selecione..." — moeda errada invisível. `moedaOps` converte o código do
+perfil na sigla (USD), acha a opção pelo texto, usa `chosen` e avisa para conferir quando o número colide; sem
+correspondência não escreve nada. O harness ganhou um check de widget Chosen defasado em todas as páginas.
+(4) Carregar nota emitida no 1.8 (leiaute 1.02): a chave de acesso continua com 50 caracteres mas o trecho
+final pode ter letras (`\d{50}` não casava → município da prestação e nº da nota sumiam) e o Visualizar
+rotula o valor como "Valor da fatura em moeda estrangeira" — regex e alias corrigidos em `content.js` e
+`xml-profile.js`. Auditoria completa em Produção Restrita: inventário dos campos das 3 páginas, as 11
+variantes até o rascunho e uma emissão real lida de volta pelo parser. Em aberto: o download do XML da nota
+nova devolve HTTP 500 em Produção Restrita, então as tags do `comExt` no leiaute 1.02 não foram conferidas.
+`SUPPORTED_PORTAL_VERSION` → 1.8.0.0. Lição de harness: `test-staging-fill` passava com o formulário
+trancado porque não conferia papel/emitente/tomador liberado — asserts adicionados. Verificado em Produção
+Restrita: motor nas 3 páginas até o rascunho (41/41 campos) e extensão real no Chromium.
+
 **v0.4.2 — content script não injetava na URL em minúsculas + identidade sumiu do navbar em produção (2026-11-06):** com a 0.4.1
 instalada, o mesmo usuário continuou vendo "Não consegui ler a página do portal" na home do
 Emissor. A captura mostrava a URL `www.nfse.gov.br/emissornacional/` — o portal (IIS/MVC)

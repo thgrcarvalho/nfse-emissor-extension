@@ -179,6 +179,74 @@
     }
   }
 
+  // Moeda do comércio exterior. Até o portal 1.6 era um campo de texto com o código
+  // ISO 4217 numérico ('840' = USD), que é o que as notas/XML antigos trazem no
+  // perfil. No 1.8.0.0 virou um <select> com a tabela do BACEN ('220' = "USD - DOLAR
+  // DOS EUA") — e '840' nessa tabela é a RUPIA DE MAURÍCIO: gravar o código do perfil
+  // direto escolhia a moeda errada por baixo de um widget ainda em "Selecione...".
+  // Aqui o valor vira a sigla (USD) e a opção é achada pelo TEXTO; sem correspondência
+  // segura a operação falha em vez de chutar.
+  const ISO_MOEDA = {
+    '032': 'ARS',
+    '036': 'AUD',
+    124: 'CAD',
+    152: 'CLP',
+    156: 'CNY',
+    170: 'COP',
+    208: 'DKK',
+    344: 'HKD',
+    356: 'INR',
+    376: 'ILS',
+    392: 'JPY',
+    410: 'KRW',
+    484: 'MXN',
+    554: 'NZD',
+    578: 'NOK',
+    604: 'PEN',
+    702: 'SGD',
+    710: 'ZAR',
+    752: 'SEK',
+    756: 'CHF',
+    826: 'GBP',
+    840: 'USD',
+    858: 'UYU',
+    978: 'EUR',
+    985: 'PLN',
+  };
+  function moedaOps(raw) {
+    const sel = '#ComercioExterior_TipoMoeda';
+    const el = document.querySelector(sel);
+    if (!el || el.tagName !== 'SELECT') return [{ t: 'text', sel, value: raw, label: 'Moeda' }];
+    const v = String(raw == null ? '' : raw).trim();
+    const opts = Array.from(el.options);
+    const sigla = (o) => ((o.text || '').match(/^\s*([A-Z]{3})\s*-/) || [])[1] || '';
+    const alpha = /^[A-Za-z]{3}$/.test(v) ? v.toUpperCase() : ISO_MOEDA[v] || ISO_MOEDA[v.padStart(3, '0')];
+    const byAlpha = alpha ? opts.filter((o) => sigla(o) === alpha) : [];
+    const byCode = opts.find((o) => o.value && o.value === v);
+    let opt = null;
+    if (byAlpha.length === 1) opt = byAlpha[0];
+    else if (!alpha && byCode) opt = byCode; // perfil novo: já traz o código do portal
+    if (!opt) {
+      return [
+        {
+          t: 'note',
+          label: 'Moeda',
+          note: `não consegui mapear a moeda "${v}" na lista do portal — selecione manualmente`,
+        },
+      ];
+    }
+    const ops = [{ t: 'chosen', sel, value: opt.value, label: `Moeda (${opt.text.trim()})` }];
+    // O mesmo número existe nas duas tabelas com moedas diferentes: avisa para conferir.
+    if (byCode && byCode !== opt) {
+      ops.push({
+        t: 'note',
+        label: 'Moeda',
+        note: `preenchida como ${opt.text.trim()} (código ${v} do perfil lido como ISO) — confira`,
+      });
+    }
+    return ops;
+  }
+
   window.__nfseFillPlan = function (pageId, cfg, state) {
     if (pageId === 'pessoas') {
       const tom = cfg.tomador;
@@ -221,6 +289,13 @@
             timeout: 1500,
             label: 'Confirmação da troca do IBS/CBS',
           },
+          // Portal 1.8.0.0 (dez/2026): "Você irá emitir esta NFS-e como?" não vem mais
+          // respondido. Sem marcar Prestador/Fornecedor o portal nunca carrega o
+          // emitente (ListarMunicipiosParaEmissao → LiberarFormulario) e tomador e
+          // intermediário ficam trancados — a espera abaixo estourava os 15 s e o
+          // resto do plano caía em campos desabilitados. Já marcado = não clica de
+          // novo (o portal só pede confirmação na TROCA de papel).
+          { t: 'radio', name: 'TipoEmitente', value: '1', label: 'Emitir como Prestador/Fornecedor' },
         );
       }
       ops.push({
@@ -228,6 +303,11 @@
         timeout: 15000,
         until: [
           { sel: '#DataCompetencia', enabled: true },
+          // O emitente carrega numa cadeia de AJAX assíncronos depois do rádio de
+          // papel (municípios → estabelecimentos → cadastro); o Liberar vem no 1º elo.
+          // Preencher o tomador com a cadeia em voo derrubava o último elo ("Não foi
+          // possível recuperar informações do contribuinte", CNPJ do emitente vazio).
+          ...(ibscbs === '1' ? [] : [{ sel: '#Prestador_Inscricao', filled: true }]),
           { sel: 'input[type="radio"][name="Tomador.LocalDomicilio"][value="1"]', enabled: true },
           { sel: 'input[type="radio"][name="Intermediario.LocalDomicilio"][value="0"]', enabled: true },
         ],
@@ -500,13 +580,24 @@
           value: ce.vinculo,
           label: 'Vínculo entre as partes',
         },
-        { t: 'text', sel: '#ComercioExterior_TipoMoeda', value: ce.moeda, label: 'Moeda' },
-        {
-          t: 'money',
-          sel: '#ComercioExterior_ValorServicoMoedaEstrangeira',
-          value: brl(state.usd),
-          label: 'Valor em moeda estrangeira',
-        },
+        ...moedaOps(ce.moeda),
+        // Portal 1.8.0.0 (dez/2026): "Valor do serviço em moeda estrangeira" saiu e
+        // no lugar entrou "Valor Total da Fatura de Serviços" (na moeda escolhida
+        // acima). Usa o campo que a página tiver — o antigo se ainda existir.
+        document.querySelector('#ComercioExterior_ValorServicoMoedaEstrangeira') ||
+        !document.querySelector('#ComercioExterior_ValorTotalFatura')
+          ? {
+              t: 'money',
+              sel: '#ComercioExterior_ValorServicoMoedaEstrangeira',
+              value: brl(state.usd),
+              label: 'Valor em moeda estrangeira',
+            }
+          : {
+              t: 'money',
+              sel: '#ComercioExterior_ValorTotalFatura',
+              value: brl(state.usd),
+              label: 'Valor total da fatura (moeda estrangeira)',
+            },
         {
           t: 'resolve',
           sel: '#ComercioExterior_MecanismoApoioPrestador',

@@ -183,7 +183,9 @@ const usdToNum = (s) => {
   const n = Number(String(s || '').replace(/[^\d.]/g, '')); // portal shows a raw decimal ("1234.56")
   return Number.isFinite(n) && n > 0 ? n : undefined;
 };
-const chaveFromUrl = () => (location.pathname.match(/\/(\d{50})(?:\/|$)/) || [])[1] || '';
+// 50 caracteres; desde o portal 1.8.0.0 o trecho final (código + DV) pode trazer LETRAS —
+// só os offsets de município e número (abaixo) continuam garantidamente numéricos.
+const chaveFromUrl = () => (location.pathname.match(/\/([0-9A-Za-z]{50})(?:\/|$)/) || [])[1] || '';
 // Chave de acesso (50 digits) layout offsets. Keep in sync with popup.js (nota number).
 const CHAVE = { municipio: [0, 7], numero: [23, 36] };
 
@@ -396,7 +398,13 @@ async function buildProfileFromNota() {
       },
       tributos ? { tributos } : null,
     ),
-    valor: { usd: usdToNum(first(SEC.comercioExterior, 'Valor do serviço em moeda estrangeira')) },
+    // Notas do portal 1.8.0.0 em diante trocam o rótulo (o campo virou "valor da fatura").
+    valor: {
+      usd: usdToNum(
+        first(SEC.comercioExterior, 'Valor do serviço em moeda estrangeira') ||
+          first(SEC.comercioExterior, 'Valor da fatura em moeda estrangeira'),
+      ),
+    },
   };
 
   const required = [

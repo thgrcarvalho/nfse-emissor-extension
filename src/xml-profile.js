@@ -94,7 +94,7 @@
     const cnpj = txt(emit, 'CNPJ') || txt(prest, 'CNPJ');
     if (!cnpj) throw new Error('CNPJ do emitente não encontrado no XML — perfil não criado.');
     const chaveRaw = ((infNFSe && infNFSe.getAttribute('Id')) || '').replace(/^NFS/, '');
-    const chave = /^\d{50}$/.test(chaveRaw) ? chaveRaw : '';
+    const chave = /^[0-9A-Za-z]{50}$/.test(chaveRaw) ? chaveRaw : '';
 
     const tomadorParsed = parsePessoa(child(infDPS, 'toma'));
     const intermParsed = parsePessoa(child(infDPS, 'interm'));
